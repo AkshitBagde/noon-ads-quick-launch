@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>noon Ads — Quick Launch</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', -apple-system, sans-serif; background: #EEF0F6; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type=number] { -moz-appearance: textfield; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #D4D8E2; border-radius: 4px; }
+
+    @keyframes slideR { from { opacity:0; transform:translateX(28px); } to { opacity:1; transform:translateX(0); } }
+    @keyframes slideL { from { opacity:0; transform:translateX(-28px); } to { opacity:1; transform:translateX(0); } }
+    @keyframes spin   { to { transform:rotate(360deg); } }
+    @keyframes shimmer {
+      0%   { background-position: 200% center; }
+      100% { background-position: -200% center; }
+    }
+    @keyframes glow {
+      0%,100% { box-shadow: 0 4px 14px rgba(255,210,0,.45); }
+      50%      { box-shadow: 0 4px 30px rgba(255,210,0,.85); }
+    }
+
+    .slide-r  { animation: slideR .30s cubic-bezier(.16,1,.3,1) both; }
+    .slide-l  { animation: slideL .30s cubic-bezier(.16,1,.3,1) both; }
+    .cat-chip { transition: all .18s; cursor:pointer; user-select:none; }
+    .cat-chip:hover { transform:translateY(-1px); }
+    .p-tile   { transition: transform .18s, box-shadow .18s; cursor:pointer; user-select:none; }
+    .p-tile:hover { transform:translateY(-3px); box-shadow:0 8px 24px rgba(0,0,0,.11) !important; }
+    .pm-btn   { transition: background .12s, transform .1s; border:none; cursor:pointer; }
+    .pm-btn:hover:not(:disabled) { background:#E2E5EE !important; }
+    .pm-btn:active:not(:disabled) { transform:scale(.88); }
+    .launch-ready {
+      background: linear-gradient(90deg,#FFD200 0%,#FFE866 35%,#FFD200 70%) !important;
+      background-size: 200% auto !important;
+      animation: shimmer 2.4s linear infinite, glow 2s ease-in-out infinite !important;
+    }
+    .launch-btn { transition: filter .18s, transform .18s; }
+    .launch-btn:hover:not(:disabled) { filter:brightness(.93); transform:translateY(-1px); }
+    .skip-lnk { transition: color .14s; cursor:pointer; }
+    .skip-lnk:hover { color:#374151 !important; text-decoration:underline; }
+    .nav-arr  { transition: all .14s; cursor:pointer; user-select:none; }
+    .nav-arr:hover:not(.off) { background:#F1F3F9 !important; }
+    .nav-arr:active:not(.off) { transform:scale(.9); }
+    .nav-itm  { transition: background .12s; cursor:pointer; }
+    .nav-itm:hover { background:#FFFBE0 !important; }
+    .m-card   { transition: box-shadow .15s, transform .15s; }
+    .m-card:hover { box-shadow:0 5px 18px rgba(0,0,0,.09) !important; transform:translateY(-1px); }
+    .num-in:focus { outline:none; }
+    .strat-sel:focus { outline:none; border-color:#5B4EE8 !important; box-shadow:0 0 0 3px #5B4EE815; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+  const { useState } = React;
+
+  // ── Category master list ─────────────────────────────────────────────────
+  const CATS = [
+    { id:"all",         label:"All",            icon:"✦",   g:["#1B1464","#3730A3"] },
+    { id:"electronics", label:"Electronics",    icon:"📱",   g:["#1B1464","#4338CA"] },
+    { id:"home",        label:"Home & Kitchen", icon:"🏠",   g:["#065F46","#059669"] },
+    { id:"food",        label:"Food & Grocery", icon:"🛒",   g:["#92400E","#D97706"] },
+    { id:"fashion",     label:"Fashion",        icon:"👗",   g:["#831843","#DB2777"] },
+    { id:"seasonal",    label:"Seasonal",       icon:"🌟",   g:["#4C1D95","#7C3AED"] },
+    { id:"clearance",   label:"Clearance",      icon:"🏷️",  g:["#7F1D1D","#DC2626"] },
+  ];
+
+  const STRATEGIES = [
+    { value:"dynamic-down", label:"Dynamic Down",      hint:"System may lower bid to improve ROI" },
+    { value:"fixed",        label:"Fixed CPC",         hint:"Bid is fixed exactly as set"         },
+    { value:"dynamic-both", label:"Dynamic Up & Down", hint:"System adjusts bid both ways"        },
+  ];
+
+  // ── Campaigns, grouped by product category ───────────────────────────────
+  const SEED = [
+    {
+      id:"el-bs", category:"electronics", objIcon:"🏆", objLabel:"Best Sellers",
+      title:"Top Electronics This Week",
+      desc:"Your highest-selling tech — amplified to the right buyers",
+      budget:200, cpc:1.10, strategy:"dynamic-down",
+      products:[
+        { id:1, emoji:"📱", name:"iPhone 15 Pro Case",      sku:"IPH-1234", price:39.99,  stat:"612 sold",    rating:4.6, reviews:2310 },
+        { id:2, emoji:"🎮", name:"DualSense Controller",    sku:"PS5-5678", price:249.00, stat:"287 sold",    rating:4.8, reviews:943  },
+        { id:3, emoji:"⌨️", name:"Logitech MX Keys Mini",  sku:"LOG-9012", price:319.00, stat:"156 sold",    rating:4.7, reviews:415  },
+      ],
+    },
+    {
+      id:"el-na", category:"electronics", objIcon:"✨", objLabel:"New Arrivals",
+      title:"Just Landed in Electronics",
+      desc:"Get visibility before your competition even notices",
+      budget:100, cpc:0.70, strategy:"dynamic-down",
+      products:[
+        { id:4, emoji:"🎧", name:"Samsung Galaxy Buds3 Pro", sku:"SAM-8821", price:699.00, stat:"Listed 3d ago", rating:null, reviews:0 },
+        { id:5, emoji:"🖥️", name:"Dell 27\" 4K Monitor",    sku:"DEL-3341", price:849.00, stat:"Listed 5d ago", rating:null, reviews:0 },
+        { id:6, emoji:"🎨", name:"Wacom Intuos M Graphics",  sku:"WAC-8833", price:289.00, stat:"Listed 1w ago", rating:null, reviews:0 },
+      ],
+    },
+    {
+      id:"el-tr", category:"electronics", objIcon:"🔥", objLabel:"Trending",
+      title:"Electronics on Fire Right Now",
+      desc:"Riding the search wave — launch before it peaks",
+      budget:180, cpc:1.20, strategy:"dynamic-down",
+      products:[
+        { id:7,  emoji:"🌀", name:"Dyson V12 Detect Slim",   sku:"DYS-9901", price:1299.00, stat:"+120% views", rating:4.9, reviews:2190 },
+        { id:8,  emoji:"🎙️", name:"Blue Yeti USB Mic",       sku:"BLU-3356", price:279.00,  stat:"+90% views",  rating:4.8, reviews:891  },
+        { id:9,  emoji:"⌚", name:"Apple Watch SE Gen 2",    sku:"APL-7712", price:749.00,  stat:"+75% views",  rating:4.7, reviews:1340 },
+      ],
+    },
+    {
+      id:"hm-bs", category:"home", objIcon:"🏆", objLabel:"Best Sellers",
+      title:"Home Essentials Bestsellers",
+      desc:"Your top home and kitchen products need the spotlight",
+      budget:120, cpc:0.75, strategy:"dynamic-down",
+      products:[
+        { id:10, emoji:"🧺", name:"Tide Pods 3-in-1 (42ct)",  sku:"TID-1923", price:89.99,  stat:"312 sold",  rating:4.7, reviews:876 },
+        { id:11, emoji:"🍳", name:"Philips Air Fryer HD9200",  sku:"PHI-7732", price:349.00, stat:"198 sold",  rating:4.8, reviews:643 },
+        { id:12, emoji:"🪥", name:"Oral-B Pro 2000 Electric",  sku:"ORL-5541", price:129.00, stat:"204 sold",  rating:4.9, reviews:534 },
+      ],
+    },
+    {
+      id:"hm-na", category:"home", objIcon:"✨", objLabel:"New Arrivals",
+      title:"Fresh Home Products to Watch",
+      desc:"New listings with strong early demand signals",
+      budget:80, cpc:0.55, strategy:"dynamic-down",
+      products:[
+        { id:13, emoji:"🫧", name:"Dyson Air Purifier TP09",  sku:"DYS-7741", price:1899.00, stat:"Listed 2d ago", rating:null, reviews:0 },
+        { id:14, emoji:"🕯️", name:"Aroma Diffuser Gift Set",  sku:"ARO-2231", price:149.00,  stat:"Listed 4d ago", rating:null, reviews:0 },
+        { id:15, emoji:"🛋️", name:"Memory Foam Pillow Set",   sku:"PIL-8812", price:199.00,  stat:"Listed 6d ago", rating:null, reviews:0 },
+      ],
+    },
+    {
+      id:"fd-bs", category:"food", objIcon:"🏆", objLabel:"Best Sellers",
+      title:"Grocery Favourites on Boost",
+      desc:"Drive repeat purchases on your top pantry staples",
+      budget:100, cpc:0.60, strategy:"dynamic-down",
+      products:[
+        { id:16, emoji:"☕", name:"Nescafé Gold Blend 200g",     sku:"NES-2847", price:45.99,  stat:"423 sold",    rating:4.8, reviews:1240 },
+        { id:17, emoji:"🥤", name:"Stanley Quencher 40oz",        sku:"STN-3391", price:189.00, stat:"+240% views", rating:4.6, reviews:3210 },
+        { id:18, emoji:"🫒", name:"Ziyad Extra Virgin Olive Oil", sku:"ZIY-1123", price:79.00,  stat:"310 sold",    rating:4.7, reviews:892  },
+      ],
+    },
+    {
+      id:"fa-tr", category:"fashion", objIcon:"🔥", objLabel:"Trending",
+      title:"Fashion Picks Getting Hot",
+      desc:"Style items with rising search volume this week",
+      budget:150, cpc:0.85, strategy:"dynamic-down",
+      products:[
+        { id:19, emoji:"👟", name:"Nike Air Max 270 (Size 42)", sku:"NIK-3301", price:549.00, stat:"+180% views", rating:4.6, reviews:1120 },
+        { id:20, emoji:"👜", name:"Leather Crossbody Bag",       sku:"BAG-7721", price:299.00, stat:"+95% views",  rating:4.7, reviews:432  },
+        { id:21, emoji:"🧢", name:"New Era 9FIFTY Snapback",     sku:"HAT-5512", price:129.00, stat:"+70% views",  rating:4.5, reviews:218  },
+      ],
+    },
+    {
+      id:"sea-1", category:"seasonal", objIcon:"🌟", objLabel:"Seasonal",
+      title:"Ramadan Collection — Live Now",
+      desc:"Seasonal must-haves tuned for Ramadan shoppers on noon",
+      budget:175, cpc:0.90, strategy:"dynamic-down",
+      products:[
+        { id:22, emoji:"🕌", name:"Premium Prayer Mat Set", sku:"PRM-1122", price:89.00,  stat:"Trending now", rating:4.7, reviews:892  },
+        { id:23, emoji:"🍬", name:"Luxury Date Gift Box",   sku:"DTE-3344", price:129.00, stat:"Trending now", rating:4.9, reviews:1430 },
+        { id:24, emoji:"✨", name:"Oud Perfume Gift Set",   sku:"OUD-5566", price:349.00, stat:"Trending now", rating:4.8, reviews:675  },
+      ],
+    },
+    {
+      id:"cl-1", category:"clearance", objIcon:"🏷️", objLabel:"Clearance",
+      title:"Move Old Inventory Fast",
+      desc:"Turn ageing stock into cash with targeted placement",
+      budget:120, cpc:0.65, strategy:"dynamic-down",
+      products:[
+        { id:25, emoji:"🖨️", name:"HP LaserJet M110w",      sku:"HPL-4411", price:399.00,  stat:"82 units left", rating:4.3, reviews:234 },
+        { id:26, emoji:"📷", name:"Canon EOS M50 Mark II",   sku:"CAN-7723", price:1199.00, stat:"14 units left", rating:4.6, reviews:318 },
+        { id:27, emoji:"📺", name:"Samsung 43\" Smart TV",   sku:"SAM-4401", price:1599.00, stat:"23 units left", rating:4.5, reviews:567 },
+      ],
+    },
+  ];
+
+  function mkState() {
+    return SEED.map(c => ({ ...c, products: c.products.map(p => ({ ...p, on:true })), status:"pending" }));
+  }
+  function getCat(id) { return CATS.find(c => c.id === id) || CATS[1]; }
+
+  // ── App ──────────────────────────────────────────────────────────────────
+  function App() {
+    const [campaigns, setCampaigns]   = useState(mkState);
+    const [filter, setFilter]         = useState("all");
+    const [selectedId, setSelectedId] = useState(SEED[0].id);
+    const [dir, setDir]               = useState(1);
+    const [nav, setNav]               = useState("overview");
+
+    const filtered = campaigns.filter(c => filter === "all" || c.category === filter);
+    const cidx     = Math.max(0, filtered.findIndex(c => c.id === selectedId));
+    const current  = filtered[cidx] ?? null;
+
+    function changeFilter(f) {
+      setFilter(f);
+      const nf = campaigns.filter(c => f === "all" || c.category === f);
+      if (nf.length) { setDir(1); setSelectedId(nf[0].id); }
+    }
+    function goNext() { if (cidx < filtered.length - 1) { setDir(1);  setSelectedId(filtered[cidx + 1].id); } }
+    function goPrev() { if (cidx > 0)                   { setDir(-1); setSelectedId(filtered[cidx - 1].id); } }
+
+    function toggleProduct(cid, pid) {
+      setCampaigns(p => p.map(c => c.id !== cid ? c :
+        { ...c, products: c.products.map(pr => pr.id !== pid ? pr : { ...pr, on:!pr.on }) }
+      ));
+    }
+    function setField(cid, field, val) {
+      setCampaigns(p => p.map(c => c.id !== cid ? c : { ...c, [field]:val }));
+    }
+    function doLaunch(cid) {
+      setField(cid, "status", "launching");
+      setTimeout(() => {
+        setField(cid, "status", "launched");
+        const rest = filtered.slice(cidx + 1);
+        const nxt  = rest.find(c => c.status === "pending" && c.id !== cid);
+        if (nxt) setTimeout(() => { setDir(1); setSelectedId(nxt.id); }, 700);
+      }, 1200);
+    }
+    function doSkip() {
+      if (!current) return;
+      setField(current.id, "status", "skipped");
+      setDir(1); goNext();
+    }
+    function reset() { setCampaigns(mkState()); setFilter("all"); setSelectedId(SEED[0].id); }
+
+    const launched = campaigns.filter(c => c.status === "launched").length;
+    const pending  = campaigns.filter(c => c.status === "pending").length;
+
+    return (
+      <div style={{ display:"flex", minHeight:"100vh", background:"#EEF0F6" }}>
+        <Sidebar active={nav} onNav={setNav} />
+        <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", minWidth:0 }}>
+          <TopBar />
+          <div style={{ padding:"22px 28px", overflowY:"auto", flex:1 }}>
+            <div style={{ maxWidth:1060, margin:"0 auto" }}>
+              <QuickLaunch
+                campaigns={campaigns} filtered={filtered} current={current}
+                cidx={cidx} filter={filter} pending={pending} launched={launched} dir={dir}
+                onFilter={changeFilter} onNext={goNext} onPrev={goPrev}
+                onToggle={pid      => current && toggleProduct(current.id, pid)}
+                onBudget={v        => current && setField(current.id, "budget", v)}
+                onCPC={v           => current && setField(current.id, "cpc", v)}
+                onStrategy={(cid,v)=> setField(cid, "strategy", v)}
+                onLaunch={()       => current && doLaunch(current.id)}
+                onSkip={doSkip} onReset={reset}
+              />
+              <MetricsRow />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Quick Launch wrapper ─────────────────────────────────────────────────
+  function QuickLaunch({ campaigns, filtered, current, cidx, filter, pending, launched, dir,
+    onFilter, onNext, onPrev, onToggle, onBudget, onCPC, onStrategy, onLaunch, onSkip, onReset }) {
+    return (
+      <div style={{ marginBottom:22 }}>
+
+        {/* Header */}
+        <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", marginBottom:16 }}>
+          <div>
+            <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:5 }}>
+              <span style={{ fontSize:15 }}>⚡</span>
+              <span style={{ fontSize:12, fontWeight:800, color:"#1B1464", letterSpacing:-.1 }}>Quick Launch</span>
+              <span style={{ background:"#1B1464", color:"#FFD200", borderRadius:20, padding:"2px 8px", fontSize:9, fontWeight:800, letterSpacing:.5 }}>NEW</span>
+            </div>
+            <div style={{ fontSize:20, fontWeight:900, color:"#0C0C1E", letterSpacing:-.5, lineHeight:1.2 }}>
+              1-click campaigns, ready to go
+            </div>
+            <div style={{ fontSize:11, color:"#9CA3AF", marginTop:3 }}>
+              Pre-built for your products · auto targeting · launch in one click
+            </div>
+          </div>
+          <div style={{ display:"flex", alignItems:"center", gap:10, flexShrink:0, marginLeft:24, marginTop:6 }}>
+            <span style={{ fontSize:12, color:"#9CA3AF" }}>
+              <b style={{ color:"#0C0C1E", fontSize:14 }}>{pending}</b> ready to launch
+              {launched > 0 && <><span style={{ margin:"0 7px", color:"#D1D5DB" }}>·</span>
+                <b style={{ color:"#10B981" }}>{launched} live 🟢</b></>}
+            </span>
+            {launched > 0 && (
+              <button onClick={onReset} style={{ fontSize:10, color:"#6B7280", background:"#F0F2F6", border:"none", cursor:"pointer", fontWeight:600, borderRadius:7, padding:"5px 11px" }}>
+                Reset ↺
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Category chips + nav */}
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14, gap:8 }}>
+          <div style={{ display:"flex", gap:7, flexWrap:"wrap" }}>
+            {CATS.map(cat => {
+              const count  = cat.id === "all" ? campaigns.length : campaigns.filter(c => c.category === cat.id).length;
+              const active = filter === cat.id;
+              const cd     = getCat(cat.id);
+              return (
+                <div key={cat.id} className="cat-chip" onClick={() => onFilter(cat.id)} style={{
+                  display:"flex", alignItems:"center", gap:5,
+                  padding:"5px 13px", borderRadius:24,
+                  background: active ? `linear-gradient(135deg,${cd.g[0]},${cd.g[1]})` : "white",
+                  border: active ? "none" : "1.5px solid #E2E5EE",
+                  color: active ? "white" : "#6B7280",
+                  fontSize:11, fontWeight: active ? 700 : 500,
+                  boxShadow: active ? `0 4px 14px ${cd.g[0]}50` : "0 1px 3px rgba(0,0,0,.04)",
+                }}>
+                  <span style={{ fontSize:13 }}>{cat.icon}</span>
+                  {cat.label}
+                  <span style={{
+                    background: active ? "rgba(255,255,255,.22)" : "#F0F2F6",
+                    color: active ? "white" : "#9CA3AF",
+                    borderRadius:10, padding:"0 5px", fontSize:10, fontWeight:700,
+                  }}>{count}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ display:"flex", alignItems:"center", gap:6, flexShrink:0 }}>
+            <span style={{ fontSize:11, color:"#9CA3AF", fontWeight:600, minWidth:44, textAlign:"center" }}>
+              {cidx + 1}&thinsp;/&thinsp;{filtered.length}
+            </span>
+            {[{fn:onPrev,icon:"‹",dis:cidx===0},{fn:onNext,icon:"›",dis:cidx===filtered.length-1}].map((b,i)=>(
+              <div key={i} className={`nav-arr${b.dis?" off":""}`} onClick={b.dis?undefined:b.fn}
+                style={{ width:33, height:33, borderRadius:8,
+                  border:`1.5px solid ${b.dis?"#EBEBEB":"#E2E5EE"}`,
+                  background:b.dis?"#F8F8F8":"white",
+                  display:"flex", alignItems:"center", justifyContent:"center",
+                  fontSize:18, color:b.dis?"#D1D5DB":"#374151",
+                  pointerEvents:b.dis?"none":"auto",
+                  boxShadow:b.dis?"none":"0 1px 4px rgba(0,0,0,.07)" }}>
+                {b.icon}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Card */}
+        {current ? (
+          <CampaignCard key={current.id} c={current} dir={dir}
+            onToggle={onToggle} onBudget={onBudget} onCPC={onCPC}
+            onStrategy={onStrategy} onLaunch={onLaunch} onSkip={onSkip}
+          />
+        ) : (
+          <div style={{ textAlign:"center", padding:"44px", background:"white", borderRadius:14, border:"1.5px dashed #E2E5EE", color:"#B0B7C3", fontSize:13 }}>
+            No campaigns for this category yet.
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── Campaign Card ────────────────────────────────────────────────────────
+  function CampaignCard({ c, dir, onToggle, onBudget, onCPC, onStrategy, onLaunch, onSkip }) {
+    const sel        = c.products.filter(p => p.on).length;
+    const isLaunched = c.status === "launched";
+    const isLaunching= c.status === "launching";
+    const isSkipped  = c.status === "skipped";
+    const isDone     = isLaunched || isSkipped;
+    const cat        = getCat(c.category);
+    const strategy   = STRATEGIES.find(s => s.value === c.strategy) || STRATEGIES[0];
+
+    return (
+      <div className={dir >= 0 ? "slide-r" : "slide-l"} style={{
+        background:"white", borderRadius:14,
+        border: isLaunched ? "1.5px solid #6EE7B7" : isSkipped ? "1.5px solid #E2E5EE" : "1.5px solid transparent",
+        boxShadow: isLaunched
+          ? "0 6px 28px rgba(16,185,129,.18)"
+          : "0 4px 28px rgba(0,0,0,.09), 0 1px 4px rgba(0,0,0,.04)",
+        overflow:"hidden", opacity: isSkipped ? 0.58 : 1, width:"100%",
+      }}>
+        <div style={{ display:"flex", alignItems:"stretch" }}>
+
+          {/* LEFT: Category hero */}
+          <div style={{
+            width:240, flexShrink:0,
+            background:`linear-gradient(148deg,${cat.g[0]} 0%,${cat.g[1]} 100%)`,
+            padding:"20px 22px", display:"flex", flexDirection:"column",
+            justifyContent:"space-between", position:"relative", overflow:"hidden",
+          }}>
+            <div style={{ position:"absolute", right:-14, bottom:-14, fontSize:100, opacity:.1, userSelect:"none", lineHeight:1, filter:"blur(1px)" }}>
+              {cat.icon}
+            </div>
+            <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}>
+              <span style={{ background:"rgba(255,255,255,.16)", color:"white", borderRadius:20, padding:"3px 10px", fontSize:10, fontWeight:700, border:"1px solid rgba(255,255,255,.22)" }}>
+                {c.objIcon} {c.objLabel}
+              </span>
+              <span style={{ background:"rgba(255,255,255,.10)", color:"rgba(255,255,255,.8)", borderRadius:20, padding:"3px 9px", fontSize:9, fontWeight:600, border:"1px solid rgba(255,255,255,.18)" }}>
+                🎯 Auto Targeting
+              </span>
+              {isLaunched && <span style={{ background:"#10B981", color:"white", borderRadius:20, padding:"3px 9px", fontSize:9, fontWeight:700 }}>✓ Live</span>}
+              {isSkipped  && <span style={{ background:"rgba(255,255,255,.18)", color:"rgba(255,255,255,.7)", borderRadius:20, padding:"3px 9px", fontSize:9 }}>Skipped</span>}
+            </div>
+            <div>
+              <div style={{ fontSize:17, fontWeight:900, color:"white", lineHeight:1.22, marginBottom:6, letterSpacing:-.4 }}>
+                {c.title}
+              </div>
+              <div style={{ fontSize:10, color:"rgba(255,255,255,.62)", lineHeight:1.55 }}>
+                {c.desc}
+              </div>
+            </div>
+          </div>
+
+          {/* CENTRE: Product tiles */}
+          <div style={{ flex:1, padding:"16px 18px", display:"flex", flexDirection:"column", borderRight:"1.5px solid #F0F2F8" }}>
+            <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:12 }}>
+              <span style={{ fontSize:11, fontWeight:700, color:"#374151" }}>Products</span>
+              <span style={{
+                background: sel === 0 ? "#FEE2E2" : "#ECFDF5",
+                color:      sel === 0 ? "#DC2626" : "#059669",
+                borderRadius:20, padding:"2px 9px", fontSize:9, fontWeight:700,
+              }}>{sel}/{c.products.length} selected</span>
+              {!isDone && <span style={{ fontSize:9, color:"#C4C9D4" }}>· tap to deselect</span>}
+            </div>
+            <div style={{ display:"flex", gap:10, flex:1, alignItems:"stretch" }}>
+              {c.products.map(p => (
+                <ProductTile key={p.id} p={p} cat={cat} disabled={isDone} onToggle={() => onToggle(p.id)} />
+              ))}
+            </div>
+          </div>
+
+          {/* RIGHT: Settings + launch */}
+          <div style={{ width:218, flexShrink:0, padding:"16px 18px", display:"flex", flexDirection:"column", gap:10, justifyContent:"center" }}>
+
+            {/* Budget stepper */}
+            <div>
+              <div style={{ fontSize:8, color:"#B0B7C3", fontWeight:700, letterSpacing:.6, marginBottom:5 }}>DAILY BUDGET</div>
+              <div style={{ display:"flex", alignItems:"center", background:"#F6F7FC", borderRadius:9, border:"1.5px solid #E6E8F2", overflow:"hidden" }}>
+                <button className="pm-btn" disabled={isDone}
+                  onClick={() => onBudget(Math.max(10, c.budget - 10))}
+                  style={{ width:34, height:46, background:"#ECEEF8", color:"#6B7280", fontSize:20, fontWeight:300, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                  −
+                </button>
+                <div style={{ flex:1, textAlign:"center" }}>
+                  <div style={{ fontSize:8, color:"#9CA3AF", fontWeight:600, letterSpacing:.3 }}>AED</div>
+                  <input className="num-in" type="number" value={c.budget} disabled={isDone}
+                    min={10} max={9999}
+                    onChange={e => onBudget(Math.max(10, Number(e.target.value) || 10))}
+                    style={{ fontSize:22, fontWeight:900, color:"#0C0C1E", border:"none", background:"transparent", width:"100%", textAlign:"center", padding:0, letterSpacing:-.5 }}
+                  />
+                </div>
+                <button className="pm-btn" disabled={isDone}
+                  onClick={() => onBudget(c.budget + 10)}
+                  style={{ width:34, height:46, background:"#ECEEF8", color:"#6B7280", fontSize:20, fontWeight:300, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                  +
+                </button>
+              </div>
+            </div>
+
+            {/* CPC + Strategy */}
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+              <div>
+                <div style={{ fontSize:8, color:"#B0B7C3", fontWeight:700, letterSpacing:.6, marginBottom:4 }}>MAX CPC</div>
+                <div style={{ background:"#F6F7FC", borderRadius:8, border:"1.5px solid #E6E8F2", padding:"6px 9px" }}>
+                  <div style={{ fontSize:8, color:"#9CA3AF", fontWeight:600 }}>AED</div>
+                  <input className="num-in" type="number" value={c.cpc} disabled={isDone}
+                    min={0.01} max={99} step={0.01}
+                    onChange={e => onCPC(Math.max(0.01, Number(e.target.value) || 0.01))}
+                    style={{ fontSize:16, fontWeight:800, color:"#0C0C1E", border:"none", background:"transparent", width:"100%", padding:0, letterSpacing:-.3 }}
+                  />
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize:8, color:"#B0B7C3", fontWeight:700, letterSpacing:.6, marginBottom:4 }}>STRATEGY</div>
+                <select className="strat-sel" value={c.strategy} disabled={isDone}
+                  onChange={e => onStrategy(c.id, e.target.value)}
+                  style={{ width:"100%", fontSize:10, fontWeight:600, color:"#374151", border:"1.5px solid #E6E8F2", borderRadius:8, padding:"6px 6px", background:"#F6F7FC", cursor:isDone?"default":"pointer", height:"100%" }}
+                >
+                  {STRATEGIES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </div>
+            </div>
+
+            {/* Launch */}
+            {!isSkipped && (
+              <button
+                className={`launch-btn${(!isDone && sel > 0) ? " launch-ready" : ""}`}
+                onClick={onLaunch}
+                disabled={isLaunching || isLaunched || sel === 0}
+                style={{
+                  background: isLaunched ? "#10B981" : isLaunching ? "#9CA3AF" : sel === 0 ? "#E5E7EB" : "#FFD200",
+                  color: isLaunched ? "white" : "#0C0C1E",
+                  border:"none", borderRadius:10,
+                  padding:"11px 0", fontSize:13, fontWeight:800,
+                  cursor:(isLaunching||isLaunched||sel===0)?"not-allowed":"pointer",
+                  width:"100%", display:"flex", alignItems:"center", justifyContent:"center", gap:7,
+                  letterSpacing:-.2,
+                }}
+              >
+                {isLaunching && (
+                  <span style={{ width:11, height:11, border:"2px solid #0C0C1E", borderTopColor:"transparent", borderRadius:"50%", animation:"spin .7s linear infinite", display:"inline-block" }} />
+                )}
+                {isLaunched ? "✓ Campaign Live!" : isLaunching ? "Launching…" : "⚡ Launch Now"}
+              </button>
+            )}
+
+            {/* Skip */}
+            {!isDone && (
+              <div className="skip-lnk" onClick={onSkip} style={{ textAlign:"center", fontSize:10, color:"#C4C9D4", letterSpacing:.1 }}>
+                Skip this campaign →
+              </div>
+            )}
+          </div>
+
+        </div>
+      </div>
+    );
+  }
+
+  // ── Product Tile ─────────────────────────────────────────────────────────
+  function ProductTile({ p, cat, disabled, onToggle }) {
+    return (
+      <div className="p-tile" onClick={!disabled ? onToggle : undefined}
+        style={{
+          flex:1, display:"flex", flexDirection:"column",
+          padding:"10px 12px", borderRadius:10,
+          border:`1.5px solid ${p.on ? cat.g[0]+"28" : "#EBEBEB"}`,
+          background: p.on ? "#FCFCFF" : "#F8F8F8",
+          opacity: p.on ? 1 : 0.4,
+          cursor: disabled ? "default" : "pointer",
+          boxShadow: p.on ? `0 2px 10px ${cat.g[0]}10` : "none",
+          minWidth:0, gap:6, position:"relative",
+        }}
+      >
+        {/* Checkbox */}
+        <div style={{ position:"absolute", top:8, right:8,
+          width:16, height:16, borderRadius:4,
+          border:`2px solid ${p.on ? cat.g[0] : "#D1D5DB"}`,
+          background: p.on ? cat.g[0] : "white",
+          display:"flex", alignItems:"center", justifyContent:"center",
+          transition:"all .15s",
+        }}>
+          {p.on && <span style={{ color:"white", fontSize:8, fontWeight:900, lineHeight:1 }}>✓</span>}
+        </div>
+
+        {/* Emoji */}
+        <div style={{ fontSize:28, lineHeight:1, marginBottom:2 }}>{p.emoji}</div>
+
+        {/* Name */}
+        <div style={{
+          fontSize:11, fontWeight:700, color: p.on ? "#0C0C1E" : "#9CA3AF", lineHeight:1.3,
+          display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden",
+        }}>{p.name}</div>
+
+        {/* Stat */}
+        <div style={{ fontSize:9, color: p.on ? "#10B981" : "#C4C9D4", fontWeight:600 }}>{p.stat}</div>
+
+        {/* Price + rating */}
+        <div style={{ marginTop:"auto", paddingTop:7, borderTop:`1px solid ${p.on?"#F0F2F8":"#F0F0F0"}` }}>
+          <div style={{ fontSize:12, fontWeight:800, color: p.on ? "#0C0C1E" : "#9CA3AF", marginBottom:5, letterSpacing:-.2 }}>
+            AED {p.price.toFixed(2)}
+          </div>
+          {p.rating ? (
+            <span style={{
+              display:"inline-flex", alignItems:"center", gap:3,
+              background:"#FFFBEB", border:"1.5px solid #FCD34D",
+              borderRadius:5, padding:"2px 7px",
+              fontSize:10, fontWeight:700, color:"#92400E",
+            }}>
+              ⭐ {p.rating}
+              <span style={{ fontSize:9, fontWeight:500, color:"#B45309" }}>
+                ({p.reviews >= 1000 ? (p.reviews/1000).toFixed(1)+"k" : p.reviews})
+              </span>
+            </span>
+          ) : (
+            <span style={{ background:"#EEF2FF", borderRadius:5, padding:"2px 7px", fontSize:9, color:"#4F46E5", fontWeight:700 }}>
+              🆕 New
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Sidebar ──────────────────────────────────────────────────────────────
+  function Sidebar({ active, onNav }) {
+    const items = [
+      { id:"overview",  icon:"⊞",  label:"Overview"  },
+      { id:"campaigns", icon:"📣",  label:"Campaigns" },
+      { id:"products",  icon:"📦",  label:"Products"  },
+      { id:"reports",   icon:"📊",  label:"Reports"   },
+      { id:"billing",   icon:"💳",  label:"Billing"   },
+      { id:"settings",  icon:"⚙️",  label:"Settings"  },
+    ];
+    return (
+      <aside style={{ width:200, background:"white", borderRight:"1px solid #E8EAF2", display:"flex", flexDirection:"column", flexShrink:0 }}>
+        <div style={{ padding:"16px 16px 13px", borderBottom:"1px solid #E8EAF2", display:"flex", alignItems:"center" }}>
+          <span style={{ fontWeight:900, fontSize:20, color:"#1B1464", letterSpacing:-.5 }}>noon</span>
+          <span style={{ background:"#FFD200", borderRadius:5, padding:"1px 6px", fontSize:10, fontWeight:800, marginLeft:5, color:"#1B1464", letterSpacing:.3 }}>ADS</span>
+        </div>
+        <nav style={{ padding:"8px", flex:1 }}>
+          {items.map(i => (
+            <div key={i.id} className="nav-itm" onClick={() => onNav(i.id)} style={{
+              display:"flex", alignItems:"center", padding:"8px 10px", borderRadius:7, fontSize:12, marginBottom:2,
+              background: active === i.id ? "#FFFBE0" : "transparent",
+              color:      active === i.id ? "#1B1464" : "#6B7280",
+              fontWeight: active === i.id ? 700 : 400,
+              borderLeft: active === i.id ? "3px solid #FFD200" : "3px solid transparent",
+            }}>
+              <span style={{ fontSize:14, marginRight:9, minWidth:18 }}>{i.icon}</span>{i.label}
+            </div>
+          ))}
+        </nav>
+        <div style={{ padding:"12px 16px", borderTop:"1px solid #E8EAF2" }}>
+          <div style={{ fontSize:9, color:"#B0B7C3", fontWeight:700, letterSpacing:.4 }}>ACTIVE STORE</div>
+          <div style={{ fontSize:12, fontWeight:700, color:"#374151", marginTop:2 }}>TechMart UAE 🇦🇪</div>
+          <div style={{ fontSize:9, color:"#9CA3AF", marginTop:1 }}>TMUAE-4821</div>
+        </div>
+      </aside>
+    );
+  }
+
+  // ── Top Bar ──────────────────────────────────────────────────────────────
+  function TopBar() {
+    return (
+      <header style={{ background:"white", borderBottom:"1px solid #E8EAF2", padding:"12px 26px", display:"flex", justifyContent:"space-between", alignItems:"center", flexShrink:0 }}>
+        <div>
+          <div style={{ fontSize:15, fontWeight:800, color:"#0C0C1E", letterSpacing:-.3 }}>Good morning, Shubham ☀️</div>
+          <div style={{ fontSize:11, color:"#9CA3AF", marginTop:1 }}>Here's your advertising overview for today</div>
+        </div>
+        <div style={{ display:"flex", alignItems:"center", gap:20 }}>
+          {[
+            { label:"Active Campaigns", value:"4",      color:"#0C0C1E" },
+            { label:"Today's Spend",    value:"AED 48", color:"#0C0C1E" },
+            { label:"ROAS",             value:"4.2×",   color:"#10B981" },
+          ].map((s, i) => (
+            <div key={i} style={{ display:"flex", alignItems:"center", gap:i>0?20:0 }}>
+              {i > 0 && <div style={{ width:1, height:22, background:"#E8EAF2" }} />}
+              <div style={{ textAlign:"right" }}>
+                <div style={{ fontSize:10, color:"#9CA3AF" }}>{s.label}</div>
+                <div style={{ fontSize:15, fontWeight:800, color:s.color, letterSpacing:-.3 }}>{s.value}</div>
+              </div>
+            </div>
+          ))}
+          <div style={{ width:34, height:34, borderRadius:"50%", background:"linear-gradient(135deg,#1B1464,#4338CA)", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:"white", fontSize:13, marginLeft:2 }}>S</div>
+        </div>
+      </header>
+    );
+  }
+
+  // ── Metrics Row ──────────────────────────────────────────────────────────
+  function MetricsRow() {
+    const M = [
+      { label:"Impressions (30d)",  value:"2.4M",     delta:"+12%",  icon:"👁️",  pos:true  },
+      { label:"Clicks (30d)",       value:"48,200",   delta:"+8%",   icon:"🖱️",  pos:true  },
+      { label:"Avg. CPC",           value:"AED 0.82", delta:"−4%",   icon:"💰",  pos:false },
+      { label:"Conversion Rate",    value:"3.2%",     delta:"+0.4%", icon:"🛒",  pos:true  },
+    ];
+    return (
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:12 }}>
+        {M.map(m => (
+          <div key={m.label} className="m-card" style={{ background:"white", borderRadius:12, padding:"14px 16px", boxShadow:"0 1px 4px rgba(0,0,0,.05)", border:"1.5px solid #E8EAF2" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:7 }}>
+              <span style={{ fontSize:18 }}>{m.icon}</span>
+              <span style={{ fontSize:9, fontWeight:700, color:m.pos?"#059669":"#DC2626", background:m.pos?"#F0FDF4":"#FEF2F2", padding:"2px 7px", borderRadius:20 }}>{m.delta}</span>
+            </div>
+            <div style={{ fontSize:18, fontWeight:900, color:"#0C0C1E", letterSpacing:-.5 }}>{m.value}</div>
+            <div style={{ fontSize:10, color:"#9CA3AF", marginTop:2 }}>{m.label}</div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
